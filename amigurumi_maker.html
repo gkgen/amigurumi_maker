@@ -1,0 +1,1719 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>あみぐるみ編み図メーカー</title>
+<meta name="claude:search" content="3Dモデル（OBJ・STL）を読み込み、輪切りにして段ごとの目数を計算し、あみぐるみ用の日本式かぎ針編み記号図（円形）と文章の編み方、仕上がりの3Dプレビューを作るツール。口が開いた形にも対応し、指定した段の位置を強調表示できる。編み図ジェネレーター、crochet pattern generator とも呼ばれる。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* Layout: sticky settings column left, results right (sticky row picker on top); stacked on phones.
+   Look: pattern-sheet ink on cool grey paper, raspberry yarn accent for increases and the picked row, teal for decreases. */
+:root{
+  --bg:#F2F4F3; --surface:#FFFFFF; --fg:#1D2430; --muted:#5B6574; --line:#D6DCDA; --soft:#E8EDF3;
+  --ink:#26345A; --accent:#CF3A66; --accent-fg:#FFFFFF; --cool:#16857D;
+  --warn:#8A5200; --warn-bg:#FFF1D6;
+  --f-display:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
+  --f-body:"Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161D; --surface:#1A212B; --fg:#E8ECF2; --muted:#9AA6B8; --line:#2D3747; --soft:#232C3A;
+    --ink:#C6D3F4; --accent:#FF7C9D; --accent-fg:#2A0E17; --cool:#5FD3C6;
+    --warn:#F3C47A; --warn-bg:#35280F; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161D; --surface:#1A212B; --fg:#E8ECF2; --muted:#9AA6B8; --line:#2D3747; --soft:#232C3A;
+  --ink:#C6D3F4; --accent:#FF7C9D; --accent-fg:#2A0E17; --cool:#5FD3C6;
+  --warn:#F3C47A; --warn-bg:#35280F; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--f-body); font-size:14.5px; line-height:1.7;
+  padding-block:22px 56px;
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2{font-family:var(--f-display);margin:0;line-height:1.35;text-wrap:balance}
+h1{font-size:clamp(24px,4.2vw,32px);font-weight:700;letter-spacing:.02em}
+h2{font-size:17px;font-weight:700}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-start}
+.top-main{flex:1 1 420px;min-width:0}
+.top p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg.sm button{padding:4px 12px;font-size:12.5px}
+.layout{display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+@media (max-width:880px){.layout{grid-template-columns:minmax(0,1fr)}}
+.controls{
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 18px;
+  min-width:0;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;
+}
+.grp{padding:14px 0}
+.grp + .grp{border-top:1px solid var(--line)}
+.grp > summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;
+  font-family:var(--f-display);font-weight:700;font-size:17px;line-height:1.4;
+}
+.grp > summary::-webkit-details-marker{display:none}
+.grp > summary::before{
+  content:"";width:7px;height:7px;flex:none;margin:0 2px 3px 1px;
+  border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);
+}
+.grp[open] > summary::before{transform:rotate(45deg);margin-bottom:5px}
+.grp-body{display:flex;flex-direction:column;gap:0;margin-top:12px}
+.blk{display:flex;flex-direction:column;gap:8px;padding:12px 0;min-width:0}
+.blk + .blk{border-top:1px dashed var(--line)}
+.blk:first-child{padding-top:0}
+.blk:last-child{padding-bottom:0}
+.bt{font-size:13px;font-weight:700;color:var(--ink)}
+.blk small{font-size:11.5px;color:var(--muted);line-height:1.5}
+.inline{display:flex;align-items:center;gap:8px;font-size:13px}
+.inline input[type=number]{width:6em;flex:none}
+.inline span{white-space:nowrap}
+@media (max-width:880px){.controls{position:static;max-height:none;overflow:visible}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.drop{
+  display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center;cursor:pointer;
+  border:1.5px dashed var(--line);border-radius:10px;padding:16px 12px;background:var(--bg);
+}
+.drop strong{font-family:var(--f-display);font-size:15px}
+.drop span{font-size:12px;color:var(--muted)}
+.drop:hover,.drop.over{border-color:var(--accent)}
+.sr:focus-visible + .drop{outline:2px solid var(--accent);outline-offset:2px}
+.samples{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.samples .lbl{font-size:12px;color:var(--muted)}
+.chip{
+  font:inherit;font-size:13px;padding:3px 12px;border-radius:999px;cursor:pointer;
+  background:var(--surface);color:var(--fg);border:1px solid var(--line);
+}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.info{font-size:12.5px;color:var(--muted);margin:0;overflow-wrap:anywhere}
+.info.err{color:var(--warn)}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:12.5px;font-weight:500}
+.field small{font-size:11.5px;color:var(--muted);line-height:1.5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=number],select{
+  font:inherit;font-size:14px;width:100%;min-width:0;padding:6px 8px;border-radius:8px;
+  border:1px solid var(--line);background:var(--bg);color:var(--fg);
+}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.check input{margin-top:5px;accent-color:var(--accent)}
+:is(input,select,button,a,canvas,[role=tab]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.results{min-width:0;display:flex;flex-direction:column;gap:28px}
+.stats{display:flex;flex-wrap:wrap;gap:0}
+.stat{display:flex;flex-direction:column;padding:2px 22px 2px 0;margin-right:22px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{font-family:var(--f-display);font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+@media (max-width:520px){.stat{padding-right:14px;margin-right:14px;margin-bottom:8px}}
+.warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:13px;margin:0 0 8px}
+.warn:last-child{margin-bottom:0}
+#warns:empty{display:none}
+section{min-width:0}
+.sechead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}
+.sub{margin:6px 0 12px;color:var(--muted);font-size:13px;max-width:66ch}
+
+.rowbar{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;
+}
+@media (min-width:700px){.rowbar{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;box-shadow:0 2px 10px rgb(0 0 0 / .07)}}
+.rowbar .nm{font-family:var(--f-display);font-weight:700;font-size:14px}
+.rowbar input[type=number]{width:4.6em;text-align:center}
+.rowbar .slider{flex:1 1 160px;min-width:120px}
+.rowbar .rinfo{flex:1 1 100%;font-size:12.5px;color:var(--muted);margin:0;font-variant-numeric:tabular-nums}
+.rowbar .rinfo b{color:var(--accent)}
+.btn{
+  font:inherit;font-size:13px;padding:5px 14px;border-radius:8px;cursor:pointer;
+  background:var(--surface);color:var(--fg);border:1px solid var(--line);
+}
+.btn:hover{border-color:var(--ink)}
+.btn.sm{padding:3px 10px}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:500}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:13.5px;padding:6px 18px;border:0;background:transparent;color:var(--fg);cursor:pointer}
+.seg button + button{border-left:1px solid var(--line)}
+.seg button[aria-selected="true"],.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:500}
+
+.glwrap{position:relative;height:clamp(300px,56vw,480px);border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}
+.glwrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.glwrap canvas:active{cursor:grabbing}
+.glmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;margin:0;color:var(--muted);font-size:13px}
+.glbar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px;font-size:13px}
+.glbar label{display:inline-flex;gap:8px;align-items:center}
+.dotkey{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
+.dotkey i{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.silwrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.key{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.key i{display:inline-block;width:22px;height:0;vertical-align:middle;margin-right:8px}
+.key .k1{border-top:6px solid var(--soft)}
+.key .k2{border-top:2px dashed var(--accent)}
+.key .k3{border-top:2px solid var(--accent)}
+
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.notes{margin:0 0 12px;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.notes li{padding-left:14px;position:relative}
+.notes li::before{content:"";position:absolute;left:0;top:.78em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tablewrap{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--surface);z-index:1}
+td{padding:7px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--f-display);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.how{min-width:0;overflow-wrap:anywhere}
+td.cnt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.delta{font-size:12px;margin-left:6px}
+.delta.inc{color:var(--accent)}
+.delta.dec{color:var(--cool)}
+tr.sel td{background:var(--soft)}
+@supports (background:color-mix(in srgb,red 10%,white)){tr.sel td{background:color-mix(in srgb,var(--accent) 16%,var(--surface))}}
+tr.sel td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
+.zoombar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.zoombar .zv{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:3.5em}
+.chartwrap{overflow:auto;max-height:76vh;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:6px}
+.chartwrap svg{display:block;height:auto;margin:0 auto;cursor:pointer}
+.legendrow{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:13px}
+.legendrow span{display:inline-flex;align-items:center;gap:6px}
+.legendrow svg{width:30px;height:30px}
+.foot{font-size:12px;color:var(--muted);max-width:70ch}
+@media (prefers-reduced-motion:no-preference){.drop,.chip,.btn{transition:border-color .15s}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="top-main">
+    <h1>あみぐるみ編み図メーカー</h1>
+    <p>3Dモデル（OBJ・STL）を読み込むと、高さ方向に輪切りにして段ごとの目数を計算し、日本式の記号図（円形）と文章の編み方、仕上がりの3Dプレビューを作ります。</p>
+    </div>
+    <div class="toolbar">
+      <div class="seg sm" role="group" aria-label="Language">
+        <button type="button" data-lang="ja" aria-pressed="true">日本語</button>
+        <button type="button" data-lang="en" aria-pressed="false">English</button>
+      </div>
+      <div class="seg sm" role="group" aria-label="画面の色">
+        <button type="button" data-theme-pref="auto" aria-pressed="true">自動</button>
+        <button type="button" data-theme-pref="light" aria-pressed="false">ライト</button>
+        <button type="button" data-theme-pref="dark" aria-pressed="false">ダーク</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="controls" aria-label="設定">
+      <details class="grp" open>
+        <summary>3Dモデルの設定</summary>
+        <div class="grp-body">
+          <div class="blk">
+            <span class="bt">モデルのインポート</span>
+            <input type="file" id="file" class="sr" accept=".obj,.stl">
+            <label class="drop" id="drop" for="file">
+              <strong>OBJ / STL を選ぶ</strong>
+              <span>ここにファイルをドラッグしてもOK</span>
+            </label>
+            <div class="samples">
+              <span class="lbl">サンプル</span>
+              <button class="chip" type="button" data-sample="egg" aria-pressed="true">たまご</button>
+              <button class="chip" type="button" data-sample="snowman" aria-pressed="false">雪だるま</button>
+              <button class="chip" type="button" data-sample="mushroom" aria-pressed="false">きのこ</button>
+              <button class="chip" type="button" data-sample="cup" aria-pressed="false">カップ（口が開いた形）</button>
+            </div>
+            <p class="info" id="modelInfo"></p>
+          </div>
+          <div class="blk">
+            <label class="bt" for="axis">モデルの上方向</label>
+            <select id="axis">
+              <option value="y">Y軸が上（OBJで一般的）</option>
+              <option value="z">Z軸が上（STLで一般的）</option>
+              <option value="x">X軸が上</option>
+            </select>
+          </div>
+          <div class="blk">
+            <label class="bt" for="height">完成品のサイズ</label>
+            <div class="inline">
+              <span>高さ</span>
+              <input type="number" id="height" value="10" min="1" max="100" step="0.5" inputmode="decimal">
+              <span>cm</span>
+            </div>
+            <small>モデルの高さがこの値になるよう拡大・縮小します。</small>
+          </div>
+        </div>
+      </details>
+
+      <details class="grp" open>
+        <summary>編み方の設定</summary>
+        <div class="grp-body">
+          <div class="blk">
+            <label class="bt" for="cap">1段の増減の上限</label>
+            <div class="inline">
+              <input type="number" id="cap" value="12" min="2" max="40" step="1" inputmode="numeric">
+              <span>目まで</span>
+            </div>
+            <small>1段で増やす・減らす目数の上限です。小さいほど、ゆるやかな形になります。</small>
+            <div class="field">
+              <label for="smooth">なめらかさ</label>
+              <input type="range" id="smooth" min="0" max="4" step="1" value="1">
+            </div>
+            <label class="check"><input type="checkbox" id="stagger" checked><span>増減の位置を段ごとにずらす</span></label>
+          </div>
+          <div class="blk">
+            <span class="bt">編み始めと編み終わり</span>
+            <div class="field">
+              <label for="dir">編み始め</label>
+              <select id="dir">
+                <option value="bottom">下から上へ（下端から）</option>
+                <option value="top">上から下へ（上端から）</option>
+              </select>
+            </div>
+            <div class="grid2">
+              <div class="field">
+                <label for="closeBot">下端</label>
+                <select id="closeBot">
+                  <option value="auto">自動判定</option>
+                  <option value="close">閉じる</option>
+                  <option value="open">開ける</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="closeTop">上端</label>
+                <select id="closeTop">
+                  <option value="auto">自動判定</option>
+                  <option value="close">閉じる</option>
+                  <option value="open">開ける</option>
+                </select>
+              </div>
+            </div>
+            <small class="info" id="endsInfo"></small>
+          </div>
+          <div class="blk">
+            <label class="bt" for="yarn">糸の太さ（目安）</label>
+            <select id="yarn">
+              <option value="18,20">並太・5/0号</option>
+              <option value="20,22" selected>合太・4/0号</option>
+              <option value="24,26">中細・3/0号</option>
+              <option value="custom">ゲージを自分で入力</option>
+            </select>
+            <small>選ぶと、下の10cmの目安が自動で入ります。</small>
+          </div>
+          <div class="blk">
+            <span class="bt">10cmの目安（ゲージ）</span>
+            <div class="grid2">
+              <div class="field">
+                <label for="sPer">目数</label>
+                <input type="number" id="sPer" value="20" min="8" max="60" step="1" inputmode="numeric">
+              </div>
+              <div class="field">
+                <label for="rPer">段数</label>
+                <input type="number" id="rPer" value="22" min="8" max="70" step="1" inputmode="numeric">
+              </div>
+            </div>
+            <small>細編みで10cm四方を編んだときの目数と段数です。必ず試し編みで実測した値を入れてください。</small>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <main class="results">
+      <div class="stats" id="stats"></div>
+      <div id="warns"></div>
+
+      <div class="rowbar" id="rowbar" role="group" aria-label="段を指定して位置を確認">
+        <span class="nm">段を指定</span>
+        <button class="btn sm" type="button" id="rowPrev" aria-label="前の段">◀</button>
+        <input type="number" id="rowNum" min="1" max="30" step="1" inputmode="numeric" aria-label="段の番号" placeholder="－">
+        <button class="btn sm" type="button" id="rowNext" aria-label="次の段">▶</button>
+        <input type="range" class="slider" id="rowRange" min="1" max="30" step="1" value="1" aria-label="段をスライダーで選ぶ">
+        <button class="btn sm" type="button" id="rowClear">解除</button>
+        <p class="rinfo" id="rowInfo"></p>
+      </div>
+
+      <section>
+        <div class="sechead">
+          <h2>仕上がりの形</h2>
+          <div class="seg" id="segShape" role="tablist" aria-label="形の表示切り替え">
+            <button type="button" role="tab" id="tab3d" aria-selected="true" aria-controls="pane3d">3D</button>
+            <button type="button" role="tab" id="tabSil" aria-selected="false" aria-controls="paneSil" tabindex="-1">輪郭の比較</button>
+          </div>
+        </div>
+        <div id="pane3d" role="tabpanel" aria-labelledby="tab3d">
+          <p class="sub">編み図どおりに編んだ形を、1目ずつ並べて表示しています。ドラッグで回転、ホイールやピンチで拡大縮小、編み目をクリックするとその段を指定できます。</p>
+          <div class="glwrap" id="glwrap">
+            <canvas id="gl" tabindex="0" aria-label="仕上がりの3Dプレビュー。矢印キーで回転、プラスとマイナスで拡大縮小"></canvas>
+            <p class="glmsg" id="glmsg" hidden></p>
+          </div>
+          <div class="glbar">
+            <label for="yarnColor">糸の色 <input type="color" id="yarnColor" value="#e6d5b8"></label>
+            <label class="check" for="ovl"><input type="checkbox" id="ovl"><span>元のモデルを重ねる</span></label>
+            <button class="btn sm" type="button" id="glReset">視点をリセット</button>
+            <span class="dotkey"><i></i>指定した段</span>
+          </div>
+        </div>
+        <div id="paneSil" role="tabpanel" aria-labelledby="tabSil" hidden>
+          <p class="sub">元のモデルの断面（輪郭）と、計算した目数で編んだときの輪郭を重ねています。断面は円として扱います。</p>
+          <div class="silwrap">
+            <div id="sil" style="flex:0 1 360px;min-width:0;width:100%"></div>
+            <div class="key">
+              <span><i class="k1"></i>元のモデル</span>
+              <span><i class="k2"></i>編み図どおりに編んだ輪郭</span>
+              <span><i class="k3"></i>指定した段</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sechead">
+          <h2>編み図</h2>
+          <div class="seg" id="segPat" role="tablist" aria-label="編み方と記号図の切り替え">
+            <button type="button" role="tab" id="tabPat" aria-selected="true" aria-controls="panePat">編み方</button>
+            <button type="button" role="tab" id="tabChart" aria-selected="false" aria-controls="paneChart" tabindex="-1">記号図</button>
+          </div>
+        </div>
+        <div id="panePat" role="tabpanel" aria-labelledby="tabPat">
+          <p class="sub">段の終わりは引き抜き編みをせず、らせん状に編み進めます。段の始めに段目リングを付けておくと数えやすくなります。行をクリックするとその段を指定できます。</p>
+          <div class="actions">
+            <button class="btn primary" type="button" id="copyTxt">文章をコピー</button>
+            <button class="btn" type="button" id="saveTxt" hidden>テキストで保存</button>
+          </div>
+          <ul class="notes" id="notes"></ul>
+          <div class="tablewrap" id="patwrap">
+            <table>
+              <thead><tr><th>段</th><th>編み方</th><th style="text-align:right">目数</th></tr></thead>
+              <tbody id="pat"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="paneChart" role="tabpanel" aria-labelledby="tabChart" hidden>
+          <p class="sub">中心から外側へ、内側の輪が1段めです。各輪の上の数字が段の番号で、そこが段の始まりです。輪をクリックするとその段を指定できます。</p>
+          <div class="zoombar">
+            <button class="btn" type="button" id="zOut" aria-label="縮小">－</button>
+            <span class="zv" id="zVal">100%</span>
+            <button class="btn" type="button" id="zIn" aria-label="拡大">＋</button>
+            <button class="btn" type="button" id="zFit">全体を表示</button>
+            <button class="btn" type="button" id="saveSvg" hidden>SVGで保存</button>
+            <button class="btn" type="button" id="savePng" hidden>PNGで保存</button>
+          </div>
+          <div class="chartwrap" id="chartwrap"></div>
+          <div class="legendrow" id="legend"></div>
+        </div>
+      </section>
+
+      <p class="foot">目数は断面の周の長さをゲージで割って求め、1段で増減できる範囲に収めています。腕・耳・足のように枝分かれした形は、パーツごとに別のモデルとして読み込むと正確になります。</p>
+    </main>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+/* ============================================================
+   i18n: Japanese text in the markup is the key; English comes from EN_MAP.
+   Messages built in code come from MSG (one function per language).
+   ============================================================ */
+let LANG = 'ja';
+const JA_RE = /[぀-ヿ一-鿿]/;
+const EN_MAP = {
+  'あみぐるみ編み図メーカー':'Amigurumi Pattern Maker',
+  '3Dモデル（OBJ・STL）を読み込むと、高さ方向に輪切りにして段ごとの目数を計算し、日本式の記号図（円形）と文章の編み方、仕上がりの3Dプレビューを作ります。':'Load a 3D model (OBJ or STL). The app slices it by height, works out the stitch count for every round, and gives you a Japanese-style circular crochet chart, written instructions and a 3D preview of the finished shape.',
+  '3Dモデルの設定':'3D model settings',
+  'モデルのインポート':'Import model',
+  'OBJ / STL を選ぶ':'Choose an OBJ / STL file',
+  'ここにファイルをドラッグしてもOK':'or drag a file here',
+  'サンプル':'Samples',
+  'たまご':'Egg', '雪だるま':'Snowman', 'きのこ':'Mushroom',
+  'カップ（口が開いた形）':'Cup (open top)',
+  'モデルの上方向':"Model's up direction",
+  'Y軸が上（OBJで一般的）':'Y axis is up (common for OBJ)',
+  'Z軸が上（STLで一般的）':'Z axis is up (common for STL)',
+  'X軸が上':'X axis is up',
+  '完成品のサイズ':'Finished size',
+  '高さ':'Height',
+  'モデルの高さがこの値になるよう拡大・縮小します。':'The model is scaled so its height matches this value.',
+  '編み方の設定':'Crochet settings',
+  '1段の増減の上限':'Max change per round',
+  '目まで':'stitches',
+  '1段で増やす・減らす目数の上限です。小さいほど、ゆるやかな形になります。':'The most stitches you can add or remove in one round. Smaller values give a gentler shape.',
+  'なめらかさ':'Smoothness',
+  '増減の位置を段ごとにずらす':'Stagger increases and decreases between rounds',
+  '編み始めと編み終わり':'Start and finish',
+  '編み始め':'Start from',
+  '下から上へ（下端から）':'Bottom to top (start at the bottom)',
+  '上から下へ（上端から）':'Top to bottom (start at the top)',
+  '下端':'Bottom end', '上端':'Top end',
+  '自動判定':'Auto-detect', '閉じる':'Close', '開ける':'Leave open',
+  '糸の太さ（目安）':'Yarn weight (approx.)',
+  '並太・5/0号':'Worsted · 5/0 hook',
+  '合太・4/0号':'DK · 4/0 hook',
+  '中細・3/0号':'Fingering · 3/0 hook',
+  'ゲージを自分で入力':'Enter gauge manually',
+  '選ぶと、下の10cmの目安が自動で入ります。':'Choosing one fills in the 10 cm gauge below.',
+  '10cmの目安（ゲージ）':'Gauge per 10 cm',
+  '目数':'Stitches', '段数':'Rounds',
+  '細編みで10cm四方を編んだときの目数と段数です。必ず試し編みで実測した値を入れてください。':'Stitches and rounds in a 10 cm square of single crochet. Always enter values measured from a test swatch.',
+  '段を指定':'Pick a round',
+  '解除':'Clear',
+  '仕上がりの形':'Finished shape',
+  '輪郭の比較':'Outline',
+  '編み図どおりに編んだ形を、1目ずつ並べて表示しています。ドラッグで回転、ホイールやピンチで拡大縮小、編み目をクリックするとその段を指定できます。':'Shows the finished shape stitch by stitch. Drag to rotate, scroll or pinch to zoom, and click a stitch to pick its round.',
+  '糸の色':'Yarn color',
+  '元のモデルを重ねる':'Overlay original model',
+  '視点をリセット':'Reset view',
+  '指定した段':'Picked round',
+  '元のモデルの断面（輪郭）と、計算した目数で編んだときの輪郭を重ねています。断面は円として扱います。':'Compares the cross-section outline of the original model with the outline you get from the calculated stitch counts. Cross-sections are treated as circles.',
+  '元のモデル':'Original model',
+  '編み図どおりに編んだ輪郭':'Outline of the crocheted result',
+  '編み図':'Pattern',
+  '編み方':'Instructions',
+  '記号図':'Symbol chart',
+  '段の終わりは引き抜き編みをせず、らせん状に編み進めます。段の始めに段目リングを付けておくと数えやすくなります。行をクリックするとその段を指定できます。':'Work in a spiral without slip stitches at the end of each round. A stitch marker at the start of each round makes counting easier. Click a row to pick that round.',
+  '文章をコピー':'Copy text',
+  'テキストで保存':'Save as text',
+  '段':'Round',
+  '中心から外側へ、内側の輪が1段めです。各輪の上の数字が段の番号で、そこが段の始まりです。輪をクリックするとその段を指定できます。':'Read from the center outward: the innermost ring is round 1. The number on top of each ring is its round number, and that is where the round starts. Click a ring to pick that round.',
+  '全体を表示':'Fit to view',
+  'SVGで保存':'Save as SVG',
+  'PNGで保存':'Save as PNG',
+  '目数は断面の周の長さをゲージで割って求め、1段で増減できる範囲に収めています。腕・耳・足のように枝分かれした形は、パーツごとに別のモデルとして読み込むと正確になります。':'Stitch counts come from each cross-section’s circumference divided by your gauge, limited to what one round can add or remove. Branching shapes such as arms, ears and legs work best when loaded as separate models, one per part.',
+  '自動':'Auto', 'ライト':'Light', 'ダーク':'Dark',
+  '画面の色':'Color theme',
+  '設定':'Settings',
+  '段を指定して位置を確認':'Pick a round to see where it is',
+  '前の段':'Previous round', '段の番号':'Round number', '次の段':'Next round',
+  '段をスライダーで選ぶ':'Choose a round with the slider',
+  '形の表示切り替え':'Switch shape view',
+  '仕上がりの3Dプレビュー。矢印キーで回転、プラスとマイナスで拡大縮小':'3D preview of the finished shape. Arrow keys rotate; plus and minus zoom.',
+  '編み方と記号図の切り替え':'Switch between instructions and chart',
+  '縮小':'Zoom out', '拡大':'Zoom in'
+};
+
+const SAMPLE_JA = { egg:'たまご', snowman:'雪だるま', mushroom:'きのこ', cup:'カップ' };
+const SAMPLE_EN = { egg:'Egg', snowman:'Snowman', mushroom:'Mushroom', cup:'Cup' };
+const MSG = {
+  ja: {
+    errNoTri: () => '三角形が見つかりませんでした。',
+    errNoVertObj: () => '頂点が見つかりませんでした。OBJファイルか確認してください。',
+    errNoVertStl: () => '頂点が見つかりませんでした。STLファイルか確認してください。',
+    errNeedFile: () => 'OBJ か STL のファイルを選んでください。',
+    loading: () => '読み込み中…',
+    loadFail: m => '読み込めませんでした：' + m,
+    calcFail: m => '計算できませんでした：' + m,
+    sampleName: k => SAMPLE_JA[k] + '（サンプル）',
+    modelInfo: (name, n) => name + ' ／ 三角形 ' + n.toLocaleString('ja-JP') + ' 枚',
+    sep: () => '、',
+    op: (o, c) => o === 'sc' ? '細編み' + c : (o === 'inc' ? '増し目' : '減らし目') + (c > 1 ? c : ''),
+    repeat: (s, k) => '(' + s + ')×' + k,
+    row0Closed: () => 'わの作り目に細編み6目',
+    row0Open: n => '鎖編み' + n + '目を作り目して輪にし、細編み' + n + '目',
+    plainTitle: name => 'あみぐるみ編み図' + (name ? '（' + name + '）' : ''),
+    plainGauge: (h, s, r) => '高さ約' + h + 'cm ／ ゲージ 10cmで' + s + '目・' + r + '段（細編み）',
+    plainDir: top => '編み始め：' + (top ? '上から下へ' : '下から上へ'),
+    plainLegend: () => '増し目＝細編み2目編み入れる ／ 減らし目＝細編み2目一度',
+    plainRow: (no, text, n, d) => no + '段め：' + text + ' [' + n + '目]' + d,
+    plainStuff: () => '　　※ここで綿を詰め、残りは詰めながら編む',
+    plainEndClosed: () => '編み終わりは糸端を約20cm残して切り、最後の段の6目に糸を通して絞り、始末する。',
+    plainEndOpen: () => '編み終わりは糸を切って始末する。口は開けたままにする。',
+    chartLabel: () => 'かぎ針編みの記号図',
+    silLabel: () => '元のモデルと編み図の輪郭の比較',
+    roundLabel: n => n + '段め',
+    statRounds: () => '段', statMax: () => '目（最大）', statTotal: () => '目（合計）', statMatch: () => '形の再現度', statDims: () => 'cm（幅×奥行×高さ）',
+    endsInfo: (pbOpen, ptOpen, cbClosed, ctClosed) => '自動判定：下端は' + (pbOpen ? '開いている' : '閉じている') + '、上端は' + (ptOpen ? '開いている' : '閉じている') + '。現在の編み図は下端を' + (cbClosed ? '閉じて' : '開けて') + '、上端を' + (ctClosed ? '閉じて' : '開けて') + 'います。',
+    warnMulti: (a, b) => '高さ ' + a + '〜' + b + ' cm 付近で断面が複数に分かれています（腕・耳・足や、壁に厚みがあるモデルなど）。この範囲では最大の輪郭だけを使っています。パーツごとに別のモデルとして読み込むと正確になります。',
+    warnViol: n => '段数が足りず、増減の上限を守れない段が ' + n + ' か所あります。完成の高さを大きくするか、上限を上げてください。',
+    warnFlat: () => 'とても平たい形です。上方向の軸の設定が合っているか確認してください。',
+    noteStartClosed: () => '1段めは、わの作り目に細編み6目を編み入れます。',
+    noteStartOpen: n => '1段めは、鎖編み' + n + '目の作り目をねじれないように輪にし（引き抜き編み）、細編みを' + n + '目編みます。',
+    noteIncDec: () => '増し目は「細編み2目編み入れる」、減らし目は「細編み2目一度」です。',
+    noteStuff: n => n + '段めを編む前に綿を詰め、残りは詰めながら編み進めます。',
+    noteEndClosed: () => '編み終わりは糸端を約20cm残して切り、最後の段の6目に糸を通して絞ります。',
+    noteEndOpen: () => '編み終わりは糸を切って始末します。口は開けたままです。',
+    legSc: () => '細編み', legInc: () => '増し目（細編み2目編み入れる）', legDec: () => '減らし目（細編み2目一度）',
+    rowNone: () => '段を選ぶと、3D・輪郭・記号図・編み方のそれぞれで位置を強調します。',
+    rowInfo: (no, n, d, fromTop, z, pct, text) => '<b>' + no + '段め</b> ／ ' + n + '目' + d + ' ／ ' + (fromTop ? '上' : '下') + 'から約 ' + z + ' cm（全体の ' + pct + '%）／ ' + text,
+    copied: () => 'コピーしました',
+    copyManual: () => '表を選択しました。コピーしてください',
+    noLib: () => '3D表示のライブラリを読み込めませんでした。「輪郭の比較」で形を確認できます。',
+    noGl: () => 'この環境では3D表示を開始できませんでした。「輪郭の比較」で形を確認できます。',
+    ovlTooBig: () => '三角形が多すぎるため重ねて表示できません',
+    docTitle: () => 'あみぐるみ編み図メーカー'
+  },
+  en: {
+    errNoTri: () => 'No triangles were found.',
+    errNoVertObj: () => 'No vertices were found. Check that this is an OBJ file.',
+    errNoVertStl: () => 'No vertices were found. Check that this is an STL file.',
+    errNeedFile: () => 'Please choose an OBJ or STL file.',
+    loading: () => 'Loading…',
+    loadFail: m => 'Could not load the file: ' + m,
+    calcFail: m => 'Could not calculate the pattern: ' + m,
+    sampleName: k => SAMPLE_EN[k] + ' (sample)',
+    modelInfo: (name, n) => name + ' · ' + n.toLocaleString('en-US') + ' triangles',
+    sep: () => ', ',
+    op: (o, c) => (o === 'sc' ? 'sc ' + c : (o === 'inc' ? 'inc' : 'dec') + (c > 1 ? ' ' + c : '')),
+    repeat: (s, k) => '(' + s + ')×' + k,
+    row0Closed: () => 'Magic ring, 6 sc',
+    row0Open: n => 'Ch ' + n + ', join into a ring, sc ' + n,
+    plainTitle: name => 'Amigurumi pattern' + (name ? ' (' + name + ')' : ''),
+    plainGauge: (h, s, r) => 'Height about ' + h + ' cm / Gauge: ' + s + ' sts × ' + r + ' rounds per 10 cm (single crochet)',
+    plainDir: top => 'Start from: ' + (top ? 'top, working down' : 'bottom, working up'),
+    plainLegend: () => 'sc = single crochet / inc = 2 sc in the same stitch / dec = sc 2 together',
+    plainRow: (no, text, n, d) => 'Round ' + no + ': ' + text + ' [' + n + ' sts]' + d,
+    plainStuff: () => '    * Stuff here, then keep stuffing as you go.',
+    plainEndClosed: () => 'Fasten off, leaving a tail of about 20 cm. Thread it through the 6 stitches of the last round, pull tight and weave in the end.',
+    plainEndOpen: () => 'Fasten off and weave in the end. Leave the opening as it is.',
+    chartLabel: () => 'Crochet symbol chart',
+    silLabel: () => 'Outline of the original model compared with the crocheted result',
+    roundLabel: n => 'Round ' + n,
+    statRounds: () => 'rounds', statMax: () => 'sts (max)', statTotal: () => 'sts (total)', statMatch: () => 'shape match', statDims: () => 'cm (W × D × H)',
+    endsInfo: (pbOpen, ptOpen, cbClosed, ctClosed) => 'Auto-detected: the bottom is ' + (pbOpen ? 'open' : 'closed') + ' and the top is ' + (ptOpen ? 'open' : 'closed') + '. The current pattern ' + (cbClosed ? 'closes the bottom' : 'leaves the bottom open') + ' and ' + (ctClosed ? 'closes the top' : 'leaves the top open') + '.',
+    warnMulti: (a, b) => 'Around ' + a + ' to ' + b + ' cm the cross-section splits into several pieces (arms, ears, legs, or a model with thick walls). Only the largest outline is used there. For accurate results, load each part as a separate model.',
+    warnViol: n => n + ' round(s) cannot stay within the change limit because there are too few rounds. Increase the finished height or raise the limit.',
+    warnFlat: () => 'This shape is very flat. Check that the up direction is set correctly.',
+    noteStartClosed: () => 'Round 1: work 6 sc into a magic ring.',
+    noteStartOpen: n => 'Round 1: chain ' + n + ' and join into a ring with a slip stitch (do not twist the chain), then work ' + n + ' sc.',
+    noteIncDec: () => 'inc = 2 sc in the same stitch; dec = sc 2 together.',
+    noteStuff: n => 'Stuff before working round ' + n + ', and keep stuffing as you finish.',
+    noteEndClosed: () => 'Fasten off leaving a tail of about 20 cm, thread it through the 6 stitches of the last round and pull tight.',
+    noteEndOpen: () => 'Fasten off and weave in the end. The opening stays open.',
+    legSc: () => 'Single crochet (sc)', legInc: () => 'Increase (2 sc in one stitch)', legDec: () => 'Decrease (2 sc together)',
+    rowNone: () => 'Pick a round to highlight it in the 3D view, outline, symbol chart and instructions.',
+    rowInfo: (no, n, d, fromTop, z, pct, text) => '<b>Round ' + no + '</b> · ' + n + ' sts' + d + ' · about ' + z + ' cm from the ' + (fromTop ? 'top' : 'bottom') + ' (' + pct + '% of the height) · ' + text,
+    copied: () => 'Copied',
+    copyManual: () => 'Table selected. Copy it manually.',
+    noLib: () => 'The 3D library could not be loaded. You can still check the shape in the Outline view.',
+    noGl: () => '3D view could not start in this environment. You can still check the shape in the Outline view.',
+    ovlTooBig: () => 'Too many triangles to overlay',
+    docTitle: () => 'Amigurumi Pattern Maker'
+  }
+};
+function t(ja){ return LANG === 'en' && EN_MAP[ja] !== undefined ? EN_MAP[ja] : ja; }
+function msg(key, ...a){ return MSG[LANG][key](...a); }
+
+function applyStatic(){
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), nodes = [];
+  let n;
+  while((n = w.nextNode())) nodes.push(n);
+  for(const nd of nodes){
+    const pe = nd.parentNode;
+    if(pe && (pe.tagName === 'SCRIPT' || pe.tagName === 'STYLE')) continue;
+    if(nd.__ja === undefined){ if(!JA_RE.test(nd.nodeValue)) continue; nd.__ja = nd.nodeValue; }
+    const m = nd.__ja.match(/^(\s*)([\s\S]*?)(\s*)$/), key = m[2].replace(/\s+/g, ' ');
+    const tr = LANG === 'en' ? EN_MAP[key] : undefined;
+    nd.nodeValue = tr !== undefined ? m[1] + tr + m[3] : nd.__ja;
+  }
+  document.querySelectorAll('[aria-label],[title],[placeholder]').forEach(el => {
+    ['aria-label', 'title', 'placeholder'].forEach(at => {
+      if(!el.hasAttribute(at)) return;
+      el.__att = el.__att || {};
+      if(el.__att[at] === undefined){ const v = el.getAttribute(at); if(!JA_RE.test(v)) return; el.__att[at] = v; }
+      const tr = LANG === 'en' ? EN_MAP[el.__att[at]] : undefined;
+      el.setAttribute(at, tr !== undefined ? tr : el.__att[at]);
+    });
+  });
+  document.title = msg('docTitle');
+  document.documentElement.lang = LANG;
+}
+const TAU = Math.PI * 2;
+const f1 = v => v.toFixed(1);
+
+function buildMesh(raw, rt, name){
+  const nv = raw.length / 3;
+  const mn = [Infinity,Infinity,Infinity], mx = [-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<nv;i++) for(let c=0;c<3;c++){ const v=raw[3*i+c]; if(v<mn[c])mn[c]=v; if(v>mx[c])mx[c]=v; }
+  const D = Math.hypot(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]) || 1;
+  const q = D * 1e-6;
+  const map = new Map(), remap = new Int32Array(nv), pos = [];
+  for(let i=0;i<nv;i++){
+    const x=raw[3*i], y=raw[3*i+1], z=raw[3*i+2];
+    const key = Math.round(x/q)+','+Math.round(y/q)+','+Math.round(z/q);
+    let id = map.get(key);
+    if(id === undefined){ id = pos.length/3; map.set(key,id); pos.push(x,y,z); }
+    remap[i] = id;
+  }
+  const tri = [];
+  for(let t=0;t+2<rt.length;t+=3){
+    const a=remap[rt[t]], b=remap[rt[t+1]], c=remap[rt[t+2]];
+    if(a===b || b===c || a===c) continue;
+    tri.push(a,b,c);
+  }
+  if(tri.length === 0) throw new Error(msg('errNoTri'));
+  return { pos: Float64Array.from(pos), tri: Int32Array.from(tri), name };
+}
+
+function parseOBJ(text, name){
+  const v = [], fc = [];
+  const lines = text.split(/\r?\n/);
+  for(const raw of lines){
+    const ln = raw.trim();
+    if(ln.startsWith('v ')){
+      const p = ln.split(/\s+/); v.push(+p[1], +p[2], +p[3]);
+    } else if(ln.startsWith('f ')){
+      const p = ln.split(/\s+/).slice(1);
+      const idx = p.map(s => { const k = parseInt(s.split('/')[0],10); return k < 0 ? v.length/3 + k : k - 1; });
+      for(let i=1;i<idx.length-1;i++) fc.push(idx[0], idx[i], idx[i+1]);
+    }
+  }
+  if(v.length === 0) throw new Error(msg('errNoVertObj'));
+  return buildMesh(Float64Array.from(v), fc, name);
+}
+
+function parseSTL(buf, name){
+  const dv = new DataView(buf);
+  const raw = [], tris = [];
+  let binary = false;
+  if(buf.byteLength >= 84){
+    const n = dv.getUint32(80, true);
+    if(84 + 50*n === buf.byteLength) binary = true;
+  }
+  if(binary){
+    const n = dv.getUint32(80, true);
+    let off = 84;
+    for(let i=0;i<n;i++){
+      off += 12;
+      for(let k=0;k<3;k++){
+        raw.push(dv.getFloat32(off,true), dv.getFloat32(off+4,true), dv.getFloat32(off+8,true));
+        tris.push(raw.length/3 - 1);
+        off += 12;
+      }
+      off += 2;
+    }
+  } else {
+    const text = new TextDecoder().decode(buf);
+    const re = /vertex\s+(\S+)\s+(\S+)\s+(\S+)/g;
+    let m;
+    while((m = re.exec(text))){
+      raw.push(+m[1], +m[2], +m[3]);
+      tris.push(raw.length/3 - 1);
+    }
+  }
+  if(raw.length === 0) throw new Error(msg('errNoVertStl'));
+  return buildMesh(Float64Array.from(raw), tris, name);
+}
+
+function makeView(mesh, axis, flip){
+  const n = mesh.pos.length / 3;
+  const U = new Float64Array(n), A = new Float64Array(n), B = new Float64Array(n);
+  for(let i=0;i<n;i++){
+    const x=mesh.pos[3*i], y=mesh.pos[3*i+1], z=mesh.pos[3*i+2];
+    if(axis==='y'){ U[i]=y; A[i]=x; B[i]=z; }
+    else if(axis==='z'){ U[i]=z; A[i]=x; B[i]=y; }
+    else { U[i]=x; A[i]=y; B[i]=z; }
+    if(flip) U[i] = -U[i];
+  }
+  const mm = arr => { let lo=Infinity, hi=-Infinity; for(let i=0;i<arr.length;i++){ if(arr[i]<lo)lo=arr[i]; if(arr[i]>hi)hi=arr[i]; } return [lo,hi]; };
+  const [umin,umax] = mm(U), [amin,amax] = mm(A), [bmin,bmax] = mm(B);
+  return { U, A, B, tri: mesh.tri, nV: n, umin, umax, amin, amax, bmin, bmax, slice: null };
+}
+
+/* Cross-section perimeters at N heights (mesh units). Largest contour only. */
+function sliceView(V, N){
+  const { U, A, B, tri, nV } = V;
+  const H = V.umax - V.umin;
+  const nT = tri.length / 3;
+  const buckets = new Array(N);
+  for(let k=0;k<N;k++) buckets[k] = [];
+  for(let t=0;t<nT;t++){
+    const a=tri[3*t], b=tri[3*t+1], c=tri[3*t+2];
+    const lo = Math.min(U[a],U[b],U[c]), hi = Math.max(U[a],U[b],U[c]);
+    let k0 = Math.ceil((lo - V.umin)/H*N - 0.5), k1 = Math.floor((hi - V.umin)/H*N - 0.5);
+    if(k0 < 0) k0 = 0; if(k1 > N-1) k1 = N-1;
+    for(let k=k0;k<=k1;k++) buckets[k].push(t);
+  }
+  const h = new Float64Array(N), perim = new Float64Array(N), multi = new Uint8Array(N);
+  for(let k=0;k<N;k++){
+    const hk = V.umin + (k+0.5)/N*H;
+    h[k] = hk;
+    const ids = new Map(), parent = [], segs = [];
+    const find = x => { while(parent[x] !== x){ parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const getId = key => { let i = ids.get(key); if(i === undefined){ i = parent.length; parent.push(i); ids.set(key,i); } return i; };
+    for(const t of buckets[k]){
+      const v = [tri[3*t], tri[3*t+1], tri[3*t+2]];
+      const up = [U[v[0]] >= hk, U[v[1]] >= hk, U[v[2]] >= hk];
+      const cnt = up[0] + up[1] + up[2];
+      if(cnt === 0 || cnt === 3) continue;
+      const pts = [];
+      for(let e=0;e<3;e++){
+        const p = v[e], q = v[(e+1)%3];
+        if(up[e] !== up[(e+1)%3]){
+          const tt = (hk - U[p]) / (U[q] - U[p]);
+          pts.push([ p<q ? p*nV+q : q*nV+p, A[p]+tt*(A[q]-A[p]), B[p]+tt*(B[q]-B[p]) ]);
+        }
+      }
+      if(pts.length !== 2) continue;
+      const i1 = getId(pts[0][0]), i2 = getId(pts[1][0]);
+      const r1 = find(i1), r2 = find(i2);
+      if(r1 !== r2) parent[r1] = r2;
+      segs.push([i1, Math.hypot(pts[0][1]-pts[1][1], pts[0][2]-pts[1][2])]);
+    }
+    const per = new Map();
+    for(const [i,l] of segs){ const r = find(i); per.set(r, (per.get(r)||0) + l); }
+    let best = 0, second = 0;
+    for(const val of per.values()){ if(val > best){ second = best; best = val; } else if(val > second){ second = val; } }
+    perim[k] = best;
+    multi[k] = (best > 0 && second > best*0.15) ? 1 : 0;
+  }
+  return { h, perim, multi, N };
+}
+
+function period(arr){
+  const len = arr.length;
+  for(let p=1;p<=len/2;p++){
+    if(len % p) continue;
+    let ok = true;
+    for(let i=p;i<len;i++){ if(arr[i] !== arr[i % p]){ ok = false; break; } }
+    if(ok) return p;
+  }
+  return len;
+}
+function spread(len, k, op){
+  const a = [];
+  for(let i=0;i<len;i++) a.push(Math.floor(((i+1)*k)/len) > Math.floor((i*k)/len) ? op : 'sc');
+  return a;
+}
+function buildOps(a, b, stagger, ctr){
+  if(a === b) return Array(a).fill('sc');
+  let ops = b > a ? spread(a, b-a, 'inc') : spread(b, a-b, 'dec');
+  const p = period(ops);
+  if(stagger && p > 1){
+    const sh = Math.floor(p * ((ctr*0.618) % 1));
+    if(sh > 0) ops = ops.slice(sh).concat(ops.slice(0, sh));
+  }
+  return ops;
+}
+function runsOf(arr){
+  const out = [];
+  for(const o of arr){ const l = out[out.length-1]; if(l && l.o === o) l.c++; else out.push({o, c:1}); }
+  return out;
+}
+function runText(rs){
+  return rs.map(r => msg('op', r.o, r.c)).join(msg('sep'));
+}
+function opsText(ops){
+  const len = ops.length, p = period(ops), k = len / p;
+  if(p === 1 || k === 1) return runText(runsOf(ops));
+  return msg('repeat', runText(runsOf(ops.slice(0, p))), k);
+}
+
+
+/* ---------- open / closed ends ---------- */
+function detectEnds(V, sl){
+  const { U, A, B, tri, nV } = V;
+  const H = V.umax - V.umin, zone = 0.05 * H;
+  const cnt = new Map();
+  const nT = tri.length / 3;
+  for(let t=0;t<nT;t++) for(let e=0;e<3;e++){
+    const a = tri[3*t+e], b = tri[3*t+(e+1)%3];
+    const k = a < b ? a*nV + b : b*nV + a;
+    cnt.set(k, (cnt.get(k) || 0) + 1);
+  }
+  let bot = 0, top = 0;
+  for(const [k, c] of cnt){
+    if(c !== 1) continue;
+    const a = Math.floor(k / nV), b = k - a*nV;
+    const len = Math.hypot(A[a]-A[b], B[a]-B[b], U[a]-U[b]);
+    if(Math.max(U[a], U[b]) <= V.umin + zone) bot += len;
+    if(Math.min(U[a], U[b]) >= V.umax - zone) top += len;
+  }
+  let maxP = 0;
+  for(let k=0;k<sl.N;k++) if(sl.perim[k] > maxP) maxP = sl.perim[k];
+  return { bot: bot > 0.04*maxP, top: top > 0.04*maxP };
+}
+
+function limitRun(t, cap, fixEnd, fixStart){
+  const m = t.length;
+  const n = t.map(v => Math.max(6, Math.round(v)));
+  if(fixStart) n[0] = 6;
+  if(fixEnd) n[m-1] = 6;
+  const hi = a => Math.min(2*a, a+cap), lo = a => Math.max(Math.ceil(a/2), a-cap);
+  const fixedLast = fixEnd ? m-1 : -1;
+  for(let it=0; it<80; it++){
+    let ch = false;
+    for(let j=1;j<m;j++){
+      if(j === fixedLast) continue;
+      const v = Math.min(Math.max(n[j], lo(n[j-1])), hi(n[j-1]));
+      if(v !== n[j]){ n[j] = v; ch = true; }
+    }
+    for(let j=m-2;j>=(fixStart ? 1 : 0);j--){
+      const v = Math.min(Math.max(n[j], lo(n[j+1])), hi(n[j+1]));
+      if(v !== n[j]){ n[j] = v; ch = true; }
+    }
+    if(!ch) break;
+  }
+  return { n, hi, lo };
+}
+
+function computePattern(V, S){
+  if(!V.slice) V.slice = sliceView(V, 240);
+  const sl = V.slice, N = sl.N;
+  if(!V.ends) V.ends = detectEnds(V, sl);
+  const fromTop = S.dir === 'top';
+  const setEnd = fromTop ? S.top : S.bot, setFin = fromTop ? S.bot : S.top;
+  const closeBot = setEnd === 'auto' ? !V.ends.bot : setEnd === 'close';
+  const closeTop = setFin === 'auto' ? !V.ends.top : setFin === 'close';
+  const H0 = V.umax - V.umin;
+  const sc = S.height / H0;
+  const Hcm = S.height;
+  const stitchW = 10 / S.sPer, rowH = 10 / S.rPer;
+
+  let r = Array.from(sl.perim, p => p * sc / TAU);
+  for(let pass=0; pass<S.smooth; pass++){
+    const o = r.slice();
+    for(let k=1;k<N-1;k++) r[k] = (o[k-1] + 2*o[k] + o[k+1]) / 4;
+  }
+  const pts = [closeBot ? [0, 0] : [0, r[0]]];
+  for(let k=0;k<N;k++) pts.push([(sl.h[k] - V.umin) * sc, r[k]]);
+  pts.push(closeTop ? [Hcm, 0] : [Hcm, r[N-1]]);
+
+  const cum = [0];
+  for(let i=1;i<pts.length;i++) cum.push(cum[i-1] + Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]));
+  const L = cum[cum.length-1];
+  const nRows = Math.max((closeTop || closeBot) ? 4 : 3, Math.round(L / rowH));
+
+  const rowZR = [];
+  let seg = 1;
+  for(let j=0;j<nRows;j++){
+    const s = (j + 0.5) * L / nRows;
+    while(seg < cum.length-1 && cum[seg] < s) seg++;
+    const span = cum[seg] - cum[seg-1] || 1;
+    const u = Math.min(1, Math.max(0, (s - cum[seg-1]) / span));
+    const z = pts[seg-1][0] + u*(pts[seg][0] - pts[seg-1][0]);
+    const rr = pts[seg-1][1] + u*(pts[seg][1] - pts[seg-1][1]);
+    rowZR.push({ z, r: rr, target: TAU * rr / stitchW });
+  }
+  const lim = limitRun(rowZR.map(o => o.target), S.cap, closeTop, closeBot);
+  const n = lim.n;
+
+  let viol = 0;
+  for(let j=1;j<n.length;j++){ if(n[j] > lim.hi(n[j-1]) || n[j] < lim.lo(n[j-1])) viol++; }
+
+  const rows = [closeBot
+    ? { n: 6, prev: 0, delta: 6, ops: null, kind: 'start', text: msg('row0Closed') }
+    : { n: n[0], prev: 0, delta: n[0], ops: null, kind: 'startOpen', text: msg('row0Open', n[0]) }];
+  let ctr = 0;
+  for(let j=1;j<n.length;j++){
+    const a = n[j-1], b = n[j];
+    const ops = buildOps(a, b, S.stagger, a !== b ? ctr++ : 0);
+    rows.push({ n: b, prev: a, delta: b - a, ops, kind: b > a ? 'inc' : (b < a ? 'dec' : 'sc'), text: opsText(ops) });
+  }
+
+  let sumDiff = 0, sumC = 0, maxN = 0, sumN = 0, maxIdx = 0;
+  rows.forEach((row, j) => {
+    const c = TAU * rowZR[j].r;
+    sumDiff += Math.abs(row.n * stitchW - c);
+    sumC += c;
+    sumN += row.n;
+    if(row.n >= maxN){ maxN = row.n; maxIdx = j; }
+    rowZR[j].made = row.n * stitchW / TAU;
+  });
+  const repro = Math.max(0, Math.round(100 * (1 - sumDiff / (sumC || 1))));
+
+  let stuffRow = -1;
+  if(closeTop && closeBot){
+    for(let j=maxIdx; j<rows.length; j++){ if(rows[j].n <= 12){ stuffRow = j; break; } }
+  }
+
+  let mzMin = Infinity, mzMax = -Infinity;
+  for(let k=0;k<N;k++){
+    if(sl.multi[k]){ const z = (sl.h[k] - V.umin) * sc; if(z < mzMin) mzMin = z; if(z > mzMax) mzMax = z; }
+  }
+  let rmax = 0;
+  for(const p of pts) if(p[1] > rmax) rmax = p[1];
+  for(const o of rowZR) if(o.made > rmax) rmax = o.made;
+
+  return {
+    rows, rowZR, pts, L, stitchW, rowH, Hcm, sc, repro, viol, maxN, sumN, stuffRow, closeTop, closeBot, rmax,
+    ends: V.ends, fromTop,
+    multi: mzMin <= mzMax ? [mzMin, mzMax] : null,
+    dims: [(V.amax - V.amin) * sc, (V.bmax - V.bmin) * sc, Hcm]
+  };
+}
+
+function patternPlainText(P, S, name){
+  const lines = [];
+  lines.push(msg('plainTitle', name));
+  lines.push(msg('plainGauge', S.height, S.sPer, S.rPer));
+  lines.push(msg('plainDir', S.dir === 'top'));
+  lines.push(msg('plainLegend'));
+  lines.push('');
+  P.rows.forEach((row, j) => {
+    const d = row.kind === 'inc' ? '(+' + row.delta + ')' : (row.kind === 'dec' ? '(\u2212' + (-row.delta) + ')' : '');
+    lines.push(msg('plainRow', j + 1, row.text, row.n, j > 0 && d ? ' ' + d : ''));
+    if(j === P.stuffRow - 1 && P.stuffRow > 0) lines.push(msg('plainStuff'));
+  });
+  lines.push('');
+  lines.push(P.closeTop ? msg('plainEndClosed') : msg('plainEndOpen'));
+  return lines.join('\n');
+}
+
+function sampled(m, k){ m.sample = k; m.name = k; return m; }
+function sampleMesh(kind){
+  const prof = [];
+  if(kind === 'egg'){
+    for(let i=0;i<=80;i++){
+      const phi = i/80*Math.PI, zn = -Math.cos(phi);
+      prof.push([(1 - Math.cos(phi))/2*1.4, 0.5*Math.sin(phi)*(1 - 0.16*zn)]);
+    }
+    return sampled(revolveMesh(prof, 48, ''), 'egg');
+  }
+  if(kind === 'snowman'){
+    const sq = v => Math.sqrt(Math.max(0, v));
+    for(let i=0;i<=160;i++){
+      const z = 1.44*(1 - Math.cos(Math.PI*i/160))/2;
+      prof.push([z, Math.max(sq(0.25 - (z-0.5)*(z-0.5)), sq(0.1024 - (z-1.12)*(z-1.12)))]);
+    }
+    return sampled(revolveMesh(prof, 48, ''), 'snowman');
+  }
+  if(kind === 'cup'){
+    for(let i=0;i<=12;i++) prof.push([0, 0.5*i/12]);
+    for(let i=1;i<=30;i++){ const t = i/30; prof.push([0.9*t, 0.5 + 0.14*t*t + 0.02*t]); }
+    return sampled(revolveMesh(prof, 48, ''), 'cup');
+  }
+  prof.push([0, 0], [0, 0.18], [0.45, 0.18], [0.45, 0.5]);
+  for(let i=1;i<=40;i++){
+    const th = i/40*Math.PI/2;
+    prof.push([0.45 + 0.45*Math.sin(th), 0.5*Math.cos(th)]);
+  }
+  return sampled(revolveMesh(prof, 48, ''), 'mushroom');
+}
+/* ---------- sample shapes ---------- */
+function revolveMesh(profile, seg, name){
+  const eps = 1e-4, raw = [], tris = [];
+  profile.forEach(([z, r]) => {
+    const rr = Math.max(r, eps);
+    for(let s=0;s<seg;s++){ const a = s/seg*TAU; raw.push(rr*Math.cos(a), z, rr*Math.sin(a)); }
+  });
+  for(let i=0;i<profile.length-1;i++) for(let s=0;s<seg;s++){
+    const s2 = (s+1) % seg;
+    const a = i*seg+s, b = i*seg+s2, c = (i+1)*seg+s, d = (i+1)*seg+s2;
+    tris.push(a,b,c, b,d,c);
+  }
+  return buildMesh(Float64Array.from(raw), tris, name);
+}
+/* ---------- SVG builders (strings) ---------- */
+function xPath(x, y, ang, hh){
+  const ux = Math.cos(ang), uy = Math.sin(ang), vx = -uy, vy = ux;
+  const a = [ux+vx, uy+vy], b = [ux-vx, uy-vy];
+  return 'M'+f1(x-hh*a[0])+' '+f1(y-hh*a[1])+'L'+f1(x+hh*a[0])+' '+f1(y+hh*a[1])
+       + 'M'+f1(x-hh*b[0])+' '+f1(y-hh*b[1])+'L'+f1(x+hh*b[0])+' '+f1(y+hh*b[1]);
+}
+
+function legendIcon(kind){
+  const st = c => 'fill="none" style="stroke:'+c+';stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"';
+  const up = -Math.PI/2;
+  if(kind === 'sc') return '<svg viewBox="0 0 30 30"><path d="'+xPath(15, 15, up, 4.2)+'" '+st('var(--ink)')+'/></svg>';
+  if(kind === 'inc') return '<svg viewBox="0 0 30 30"><path d="M15 25L8 8M15 25L22 8'+xPath(8, 8, up, 3.2)+xPath(22, 8, up, 3.2)+'" '+st('var(--accent)')+'/></svg>';
+  return '<svg viewBox="0 0 30 30"><path d="M8 24L15 7M22 24L15 7'+xPath(8, 24, up, 3.2)+xPath(22, 24, up, 3.2)+'" '+st('var(--cool)')+'/></svg>';
+}
+
+
+function buildChart(rows, pal){
+  const s = 15, G = 24, hh = 3.3;
+  const openStart = rows[0].kind === 'startOpen';
+  const R = rows.map(() => 0);
+  rows.forEach((r, j) => {
+    const need = r.n * s / TAU;
+    R[j] = j === 0 ? Math.max(24, need) : Math.max(R[j-1] + G, need);
+  });
+  const maxR = R[R.length-1] + 24;
+  const pol = (rad, th) => [rad*Math.cos(th), rad*Math.sin(th)];
+  const th = (i, n) => -Math.PI/2 + TAU*(i + 0.5)/n;
+  const pt = P => f1(P[0]) + ' ' + f1(P[1]);
+  let dSc = '', dInc = '', dDec = '', dRing = '', labels = '', chain = '';
+  rows.forEach((r, j) => {
+    const rad = R[j];
+    dRing += 'M'+f1(rad)+' 0A'+f1(rad)+' '+f1(rad)+' 0 1 1 '+f1(-rad)+' 0A'+f1(rad)+' '+f1(rad)+' 0 1 1 '+f1(rad)+' 0';
+    labels += '<text x="0" y="'+f1(-rad+3.2)+'">'+(j+1)+'</text>';
+    if(j === 0){
+      for(let i=0;i<r.n;i++){
+        const t = th(i, r.n), P = pol(rad, t); dSc += xPath(P[0], P[1], t, hh);
+        if(openStart){
+          const C = pol(rad - 13, t);
+          chain += '<ellipse cx="'+f1(C[0])+'" cy="'+f1(C[1])+'" rx="3.6" ry="1.8" transform="rotate('+f1((t + Math.PI/2)*180/Math.PI)+' '+f1(C[0])+' '+f1(C[1])+')"/>';
+        }
+      }
+      return;
+    }
+    let pi = 0, ni = 0;
+    const a = r.prev, b = r.n;
+    for(const op of r.ops){
+      if(op === 'sc'){
+        const t = th(ni, b), P = pol(rad, t);
+        dSc += xPath(P[0], P[1], t, hh); pi++; ni++;
+      } else if(op === 'inc'){
+        const tb = th(pi, a), Bp = pol(R[j-1] + 10, tb);
+        const t1 = th(ni, b), t2 = th(ni+1, b), P1 = pol(rad, t1), P2 = pol(rad, t2);
+        dInc += 'M'+pt(Bp)+'L'+pt(P1)+'M'+pt(Bp)+'L'+pt(P2) + xPath(P1[0], P1[1], t1, hh) + xPath(P2[0], P2[1], t2, hh);
+        pi++; ni += 2;
+      } else {
+        const q1 = th(pi, a), q2 = th(pi+1, a);
+        const Q1 = pol(R[j-1] + 10, q1), Q2 = pol(R[j-1] + 10, q2);
+        const T = pol(rad, th(ni, b));
+        dDec += 'M'+pt(Q1)+'L'+pt(T)+'M'+pt(Q2)+'L'+pt(T) + xPath(Q1[0], Q1[1], q1, hh) + xPath(Q2[0], Q2[1], q2, hh);
+        pi += 2; ni++;
+      }
+    }
+  });
+  const st = (c, w) => 'fill="none" style="stroke:'+c+';stroke-width:'+w+';stroke-linecap:round;stroke-linejoin:round"';
+  const vb = f1(-maxR)+' '+f1(-maxR)+' '+f1(2*maxR)+' '+f1(2*maxR);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+vb+'" role="img" aria-label="'+msg('chartLabel')+'">'
+    + (pal.bg ? '<rect x="'+f1(-maxR)+'" y="'+f1(-maxR)+'" width="'+f1(2*maxR)+'" height="'+f1(2*maxR)+'" fill="'+pal.bg+'"/>' : '')
+    + '<path d="'+dRing+'" fill="none" style="stroke:'+pal.ring+';stroke-width:.8;stroke-dasharray:2 3"/>'
+    + (pal.hl ? '<circle id="hlRing" cx="0" cy="0" r="0" fill="none" style="stroke:var(--accent);stroke-opacity:.26;stroke-width:'+G+';display:none;pointer-events:none"/>' : '')
+    + (openStart ? '<g fill="none" style="stroke:'+pal.ink+';stroke-width:1.3">'+chain+'</g>' : '<circle r="8" '+st(pal.ink, 1.4)+'/>')
+    + '<path d="'+dSc+'" '+st(pal.ink, 1.6)+'/>'
+    + '<path d="'+dInc+'" '+st(pal.inc, 1.6)+'/>'
+    + '<path d="'+dDec+'" '+st(pal.dec, 1.6)+'/>'
+    + '<g text-anchor="middle" style="font:600 9.5px sans-serif;fill:'+pal.label+';paint-order:stroke;stroke:'+pal.halo+';stroke-width:3.5px;stroke-linejoin:round">'+labels+'</g>'
+    + '</svg>';
+  return { svg, maxR, R };
+}
+
+function silhouetteSVG(P, sel){
+  const W = 360, Hh = 320, pad = 22;
+  const scale = Math.min((W/2 - pad) / Math.max(P.rmax, 1e-6), (Hh - 2*pad) / P.Hcm);
+  const cx = W/2 + 8, base = Hh - pad;
+  const X = (r, side) => cx + side*r*scale, Y = z => base - (P.fromTop ? P.Hcm - z : z)*scale;
+  const left = P.pts.map(p => f1(X(p[1], -1)) + ',' + f1(Y(p[0])));
+  const right = P.pts.slice().reverse().map(p => f1(X(p[1], 1)) + ',' + f1(Y(p[0])));
+  const poly = left.concat(right).join(' ');
+  const rowsL = P.rowZR.map(o => f1(X(o.made, -1)) + ',' + f1(Y(o.z)));
+  const rowsR = P.rowZR.map(o => f1(X(o.made, 1)) + ',' + f1(Y(o.z)));
+  let dots = '';
+  P.rowZR.forEach(o => {
+    dots += '<circle cx="'+f1(X(o.made,-1))+'" cy="'+f1(Y(o.z))+'" r="1.8"/><circle cx="'+f1(X(o.made,1))+'" cy="'+f1(Y(o.z))+'" r="1.8"/>';
+  });
+  let hl = '';
+  if(sel >= 0 && P.rowZR[sel]){
+    const o = P.rowZR[sel], yy = Y(o.z), half = P.rmax*scale + 10;
+    hl = '<line x1="'+f1(cx-half)+'" y1="'+f1(yy)+'" x2="'+f1(cx+half)+'" y2="'+f1(yy)+'" style="stroke:var(--accent);stroke-width:2"/>'
+       + '<circle cx="'+f1(X(o.made,-1))+'" cy="'+f1(yy)+'" r="4.5" style="fill:var(--accent)"/>'
+       + '<circle cx="'+f1(X(o.made,1))+'" cy="'+f1(yy)+'" r="4.5" style="fill:var(--accent)"/>'
+       + '<text x="'+(W-6)+'" y="'+f1(yy-6)+'" text-anchor="end" style="font:600 12px sans-serif;fill:var(--accent);paint-order:stroke;stroke:var(--bg);stroke-width:3px">'+msg('roundLabel', sel+1)+'</text>';
+  }
+  const topY = Y(P.Hcm);
+  return '<svg viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="'+msg('silLabel')+'" style="width:100%;height:auto;max-width:360px;display:block">'
+    + '<line x1="8" y1="'+f1(base)+'" x2="'+(W-8)+'" y2="'+f1(base)+'" style="stroke:var(--line);stroke-width:1"/>'
+    + '<polygon points="'+poly+'" style="fill:var(--soft);stroke:var(--line);stroke-width:1"/>'
+    + '<polyline points="'+rowsL.join(' ')+'" fill="none" style="stroke:var(--accent);stroke-width:1.4;stroke-dasharray:4 3;stroke-opacity:.8"/>'
+    + '<polyline points="'+rowsR.join(' ')+'" fill="none" style="stroke:var(--accent);stroke-width:1.4;stroke-dasharray:4 3;stroke-opacity:.8"/>'
+    + '<g style="fill:var(--accent);fill-opacity:.8">'+dots+'</g>'
+    + hl
+    + '<line x1="14" y1="'+f1(base)+'" x2="14" y2="'+f1(topY)+'" style="stroke:var(--muted);stroke-width:1"/>'
+    + '<line x1="10" y1="'+f1(topY)+'" x2="18" y2="'+f1(topY)+'" style="stroke:var(--muted);stroke-width:1"/>'
+    + '<line x1="10" y1="'+f1(base)+'" x2="18" y2="'+f1(base)+'" style="stroke:var(--muted);stroke-width:1"/>'
+    + '<text x="22" y="'+f1((base+topY)/2)+'" style="font:11px sans-serif;fill:var(--muted)">'+P.Hcm+' cm</text>'
+    + '</svg>';
+}
+
+/* ============================================================
+   3D preview (three.js): one ellipsoid per stitch, own orbit control
+   ============================================================ */
+let T = null;   // null: not started, false: unavailable
+function cssCol(name){
+  try{ return new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#cf3a66'); }
+  catch(e){ return new THREE.Color(0xcf3a66); }
+}
+function no3D(key){
+  T = false;
+  const m = document.getElementById('glmsg');
+  m.dataset.k = key; m.textContent = msg(key); m.hidden = false;
+  document.getElementById('gl').hidden = true;
+  const sil = document.getElementById('tabSil');
+  if(sil) sil.click();
+}
+function initThree(){
+  if(T !== null) return;
+  if(typeof THREE === 'undefined'){ no3D('noLib'); return; }
+  try{
+    const canvas = document.getElementById('gl');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 1000);
+    scene.add(camera);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.8));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.7);
+    dl.position.set(0.5, 1, 1.2); dl.target.position.set(0, 0, -1);
+    camera.add(dl); camera.add(dl.target);
+    T = { renderer, scene, camera, root:new THREE.Group(), ov:new THREE.Group(), theta:0.7, phi:1.2, zoomK:1, fit:10,
+          target:new THREE.Vector3(0, 5, 0), inst:null, core:null, rowGeo:[], rowOf:null, shown:-1, need:false,
+          ray:new THREE.Raycaster(), ovMesh:null };
+    scene.add(T.root, T.ov);
+    bind3D(canvas);
+  }catch(e){
+    no3D('noGl');
+  }
+}
+function requestRender(){
+  if(!T || T.need) return;
+  T.need = true;
+  requestAnimationFrame(() => {
+    T.need = false;
+    const w = T.renderer.domElement.clientWidth;
+    if(!w) return;
+    updateCam();
+    T.renderer.render(T.scene, T.camera);
+  });
+}
+function updateCam(){
+  const d = T.fit * T.zoomK, sp = Math.sin(T.phi);
+  T.camera.position.set(T.target.x + d*sp*Math.sin(T.theta), T.target.y + d*Math.cos(T.phi), T.target.z + d*sp*Math.cos(T.theta));
+  T.camera.near = Math.max(0.02, T.fit * 0.02);
+  T.camera.far = T.fit * 20;
+  T.camera.updateProjectionMatrix();
+  T.camera.lookAt(T.target);
+}
+function computeFit(){
+  if(!T || !result) return;
+  const R = Math.hypot(result.Hcm/2, result.rmax) * 1.04;
+  const fv = T.camera.fov * Math.PI / 180;
+  const half = Math.atan(Math.tan(fv/2) * Math.min(1, T.camera.aspect));
+  T.fit = R / Math.sin(half);
+  T.target.set(0, result.Hcm/2, 0);
+}
+function resize3D(){
+  if(!T) return;
+  const wrap = document.getElementById('glwrap');
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if(!w || !h) return;
+  T.renderer.setSize(w, h, false);
+  T.camera.aspect = w / h;
+  computeFit();
+  requestRender();
+}
+function resetView(){
+  if(!T) return;
+  T.theta = 0.7; T.phi = 1.2; T.zoomK = 1;
+  computeFit(); requestRender();
+}
+
+function bind3D(cv){
+  const pts = new Map();
+  let moved = 0, pinch = 0;
+  cv.addEventListener('pointerdown', e => {
+    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if(pts.size === 1) moved = 0;
+    if(pts.size === 2){ const a = [...pts.values()]; pinch = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y); }
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId);
+    if(!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if(pts.size === 1){
+      moved += Math.abs(dx) + Math.abs(dy);
+      T.theta -= dx * 0.008;
+      T.phi = Math.min(Math.PI - 0.05, Math.max(0.05, T.phi - dy * 0.008));
+      requestRender();
+    } else if(pts.size === 2){
+      const a = [...pts.values()], d = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y);
+      if(pinch > 0 && d > 0){ T.zoomK = Math.min(4, Math.max(0.3, T.zoomK * pinch / d)); requestRender(); }
+      pinch = d; moved = 99;
+    }
+  });
+  const up = e => {
+    const had = pts.has(e.pointerId);
+    pts.delete(e.pointerId);
+    if(had && e.type === 'pointerup' && pts.size === 0 && moved < 5) pick3D(e);
+  };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    T.zoomK = Math.min(4, Math.max(0.3, T.zoomK * Math.exp(e.deltaY * 0.0012)));
+    requestRender();
+  }, { passive:false });
+  cv.addEventListener('keydown', e => {
+    const k = e.key;
+    if(k === 'ArrowLeft') T.theta += 0.12;
+    else if(k === 'ArrowRight') T.theta -= 0.12;
+    else if(k === 'ArrowUp') T.phi = Math.max(0.05, T.phi - 0.1);
+    else if(k === 'ArrowDown') T.phi = Math.min(Math.PI - 0.05, T.phi + 0.1);
+    else if(k === '+' || k === '=') T.zoomK = Math.max(0.3, T.zoomK / 1.12);
+    else if(k === '-') T.zoomK = Math.min(4, T.zoomK * 1.12);
+    else return;
+    e.preventDefault(); requestRender();
+  });
+  if(window.ResizeObserver) new ResizeObserver(resize3D).observe(document.getElementById('glwrap'));
+  const th = () => { if(T) { paintAll3D(); requestRender(); } };
+  try{ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', th); }catch(_){}
+  new MutationObserver(th).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+}
+
+function pick3D(e){
+  if(!T || !T.inst) return;
+  const r = T.renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  T.ray.setFromCamera(ndc, T.camera);
+  const hit = T.ray.intersectObject(T.inst, false)[0];
+  if(hit && hit.instanceId != null) setSel(T.rowOf[hit.instanceId], 'gl');
+}
+
+function placeRow(j, bulge){
+  if(!T || !T.inst) return;
+  const g = T.rowGeo[j];
+  if(!g) return;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const p = new THREE.Vector3(), s = new THREE.Vector3(), u = new THREE.Vector3(), t = new THREE.Vector3(), nn = new THREE.Vector3();
+  for(let i=0;i<g.n;i++){
+    const th = i / g.n * TAU, c = Math.cos(th), sn = Math.sin(th);
+    p.set(g.r*c, g.z, g.r*sn);
+    u.set(g.ur*c, g.uz, g.ur*sn);
+    t.set(-sn, 0, c);
+    nn.crossVectors(u, t);
+    m.makeBasis(u, t, nn);
+    q.setFromRotationMatrix(m);
+    s.set(g.sa, g.sb, g.sn * (bulge ? 1.6 : 1));
+    m.compose(p, q, s);
+    T.inst.setMatrixAt(g.start + i, m);
+  }
+  T.inst.instanceMatrix.needsUpdate = true;
+}
+function colorRow(j, col){
+  const g = T.rowGeo[j];
+  if(!g || !T.inst) return;
+  for(let i=0;i<g.n;i++) T.inst.setColorAt(g.start + i, col);
+  if(T.inst.instanceColor) T.inst.instanceColor.needsUpdate = true;
+}
+function yarnCol(){ return new THREE.Color(document.getElementById('yarnColor').value || '#e6d5b8'); }
+function paintAll3D(){
+  if(!T) return;
+  const y = yarnCol(), a = cssCol('--accent');
+  if(T.core) T.core.material.color.copy(y).multiplyScalar(0.6);
+  if(T.inst){
+    T.rowGeo.forEach((g, j) => colorRow(j, j === sel ? a : y));
+  }
+  if(T.ovMesh) T.ovMesh.material.color.copy(cssCol('--muted'));
+}
+function update3DSel(){
+  if(!T || !T.inst) return;
+  if(T.shown >= 0 && T.shown !== sel){ placeRow(T.shown, false); colorRow(T.shown, yarnCol()); }
+  if(sel >= 0){ placeRow(sel, true); colorRow(sel, cssCol('--accent')); }
+  T.shown = sel;
+  requestRender();
+}
+
+function build3D(){
+  if(!T || !result) return;
+  const P = result, R = P.rowZR;
+  for(const o of [...T.root.children]){ T.root.remove(o); if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); }
+  T.inst = null; T.core = null; T.rowOf = null; T.rowGeo = []; T.shown = -1;
+  for(const g of [T.root, T.ov]){ g.scale.y = P.fromTop ? -1 : 1; g.position.y = P.fromTop ? P.Hcm : 0; }
+
+  const sa = P.rowH * 0.62, sb = P.stitchW * 0.56, sn = Math.min(P.stitchW, P.rowH) * 0.5;
+  const lp = [];
+  if(P.closeBot) lp.push(new THREE.Vector2(0, Math.max(0, R[0].z - P.rowH * 0.5)));
+  R.forEach(o => lp.push(new THREE.Vector2(Math.max(0.02, o.made - sn * 0.45), o.z)));
+  if(P.closeTop) lp.push(new THREE.Vector2(0, Math.min(P.Hcm, R[R.length-1].z + P.rowH * 0.5)));
+  const coreMat = new THREE.MeshLambertMaterial({ color:0x888888, side:THREE.DoubleSide });
+  T.core = new THREE.Mesh(new THREE.LatheGeometry(lp, 48), coreMat);
+  T.root.add(T.core);
+
+  if(P.sumN <= 60000){
+    const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshLambertMaterial({ color:0xffffff }), P.sumN);
+    const rowOf = new Uint16Array(P.sumN);
+    let idx = 0;
+    P.rows.forEach((row, j) => {
+      const a = R[Math.max(0, j-1)], b = R[Math.min(R.length-1, j+1)];
+      let dr = b.made - a.made, dz = b.z - a.z;
+      const L = Math.hypot(dr, dz) || 1;
+      T.rowGeo.push({ n:row.n, start:idx, r:R[j].made, z:R[j].z, ur:dr/L, uz:dz/L, sa, sb, sn });
+      for(let i=0;i<row.n;i++) rowOf[idx + i] = j;
+      idx += row.n;
+    });
+    T.inst = inst; T.rowOf = rowOf;
+    T.root.add(inst);
+    T.rowGeo.forEach((g, j) => placeRow(j, false));
+  }
+  paintAll3D();
+  buildOverlay();
+  computeFit();
+  update3DSel();
+  requestRender();
+}
+
+function buildOverlay(){
+  if(!T || !view) return;
+  for(const o of [...T.ov.children]){ T.ov.remove(o); if(o.material) o.material.dispose(); }
+  T.ovMesh = null;
+  const cb = document.getElementById('ovl');
+  const nT = view.tri.length / 3;
+  if(nT > 200000){ cb.disabled = true; cb.parentElement.title = msg('ovlTooBig'); T.ov.visible = false; return; }
+  cb.disabled = false; cb.parentElement.title = '';
+  if(!view.ovGeo){
+    const n = view.nV, pos = new Float32Array(n * 3);
+    const ca = (view.amin + view.amax) / 2, cbz = (view.bmin + view.bmax) / 2;
+    for(let i=0;i<n;i++){ pos[3*i] = view.A[i] - ca; pos[3*i+1] = view.U[i] - view.umin; pos[3*i+2] = view.B[i] - cbz; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(Uint32Array.from(view.tri), 1));
+    view.ovGeo = g;
+  }
+  const mesh = new THREE.Mesh(view.ovGeo, new THREE.MeshBasicMaterial({ color:0x888888, wireframe:true, transparent:true, opacity:0.35 }));
+  mesh.scale.setScalar(result.sc);
+  T.ov.add(mesh);
+  T.ovMesh = mesh;
+  T.ov.visible = cb.checked;
+  mesh.material.color.copy(cssCol('--muted'));
+}
+
+/* ============================================================
+   UI wiring
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const S = { axis:'y', height:10, sPer:20, rPer:22, top:'auto', bot:'auto', dir:'bottom', cap:12, smooth:1, stagger:true };
+let mesh = null, view = null, result = null, zoom = 1, chartInfo = null, dl = null, sel = -1;
+const PRINT_PAL = { ink:'#26345A', inc:'#CF3A66', dec:'#16857D', ring:'#C9D0DC', label:'#4A5362', halo:'#FFFFFF', bg:'#FFFFFF' };
+const LIVE_PAL = { ink:'var(--ink)', inc:'var(--accent)', dec:'var(--cool)', ring:'var(--line)', label:'var(--muted)', halo:'var(--surface)', bg:null, hl:true };
+
+function clampNum(el, lo, hi, def){
+  let v = parseFloat(el.value);
+  if(!isFinite(v)) v = def;
+  return Math.min(hi, Math.max(lo, v));
+}
+function readSettings(){
+  S.axis = $('axis').value;
+  S.height = clampNum($('height'), 1, 100, 10);
+  S.sPer = clampNum($('sPer'), 8, 60, 20);
+  S.rPer = clampNum($('rPer'), 8, 70, 22);
+  S.top = $('closeTop').value;
+  S.bot = $('closeBot').value;
+  S.dir = $('dir').value;
+  S.cap = Math.round(clampNum($('cap'), 2, 40, 12));
+  S.smooth = parseInt($('smooth').value, 10) || 0;
+  S.stagger = $('stagger').checked;
+}
+function setInfo(text, err){
+  const el = $('modelInfo');
+  el.textContent = text;
+  el.classList.toggle('err', !!err);
+}
+
+function modelLabel(){ return !mesh ? '' : (mesh.sample ? msg('sampleName', mesh.sample) : mesh.name); }
+function refreshInfo(){ if(mesh) setInfo(msg('modelInfo', modelLabel(), mesh.tri.length / 3)); }
+
+function setMesh(m, axis){
+  if(view && view.ovGeo) view.ovGeo.dispose();
+  mesh = m; sel = -1;
+  if(axis) $('axis').value = axis;
+  readSettings();
+  view = makeView(mesh, S.axis, S.dir === 'top');
+  refreshInfo();
+  recompute(true);
+}
+function rebuildView(){
+  if(!mesh) return;
+  if(view && view.ovGeo) view.ovGeo.dispose();
+  view = makeView(mesh, S.axis, S.dir === 'top');
+  recompute(true);
+}
+function recompute(fresh){
+  if(!view) return;
+  try{
+    result = computePattern(view, S);
+    render();
+    if(fresh) resetView();
+  }catch(e){
+    setInfo(msg('calcFail', e.message), true);
+  }
+}
+let raf = 0;
+function schedule(){
+  readSettings();
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => recompute(false));
+}
+
+function render(){
+  const P = result;
+  const stats = [
+    [P.rows.length, msg('statRounds')],
+    [P.maxN, msg('statMax')],
+    [P.sumN.toLocaleString(LANG === 'en' ? 'en-US' : 'ja-JP'), msg('statTotal')],
+    [P.repro + '%', msg('statMatch')],
+    [f1(P.dims[0]) + '×' + f1(P.dims[1]) + '×' + f1(P.dims[2]), msg('statDims')]
+  ];
+  $('stats').innerHTML = stats.map(s => '<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>').join('');
+  const pb = P.fromTop ? P.ends.top : P.ends.bot, pt = P.fromTop ? P.ends.bot : P.ends.top;
+  const cb = P.fromTop ? P.closeTop : P.closeBot, ct = P.fromTop ? P.closeBot : P.closeTop;
+  $('endsInfo').textContent = msg('endsInfo', pb, pt, cb, ct);
+
+  const warns = [];
+  if(P.multi) warns.push(msg('warnMulti', f1(P.multi[0]), f1(P.multi[1])));
+  if(P.viol > 0) warns.push(msg('warnViol', P.viol));
+  if(P.dims[0] > 0 && P.dims[0] / P.dims[2] > 8) warns.push(msg('warnFlat'));
+  $('warns').innerHTML = warns.map(w => '<p class="warn">'+w+'</p>').join('');
+
+  const notes = [];
+  notes.push(P.closeBot ? msg('noteStartClosed') : msg('noteStartOpen', P.rows[0].n));
+  notes.push(msg('noteIncDec'));
+  if(P.stuffRow > 0) notes.push(msg('noteStuff', P.stuffRow + 1));
+  notes.push(P.closeTop ? msg('noteEndClosed') : msg('noteEndOpen'));
+  $('notes').innerHTML = notes.map(n => '<li>'+n+'</li>').join('');
+
+  $('pat').innerHTML = P.rows.map((row, j) => {
+    let d = '';
+    if(j > 0 && row.delta > 0) d = '<span class="delta inc">+'+row.delta+'</span>';
+    else if(j > 0 && row.delta < 0) d = '<span class="delta dec">−'+(-row.delta)+'</span>';
+    return '<tr data-i="'+j+'"><td class="n">'+(j+1)+'</td><td class="how">'+row.text+'</td><td class="cnt">'+row.n+d+'</td></tr>';
+  }).join('');
+
+  chartInfo = buildChart(P.rows, LIVE_PAL);
+  $('chartwrap').innerHTML = chartInfo.svg;
+  applyZoom();
+  $('legend').innerHTML =
+    '<span>'+legendIcon('sc')+msg('legSc')+'</span>'+
+    '<span>'+legendIcon('inc')+msg('legInc')+'</span>'+
+    '<span>'+legendIcon('dec')+msg('legDec')+'</span>';
+
+  if(sel >= P.rows.length) sel = P.rows.length - 1;
+  $('rowNum').max = P.rows.length; $('rowRange').max = P.rows.length;
+  build3D();
+  updateSelection('render');
+}
+function applyZoom(){
+  const svg = $('chartwrap').querySelector('svg');
+  if(svg) svg.style.width = (zoom * 100) + '%';
+  $('zVal').textContent = Math.round(zoom * 100) + '%';
+}
+
+/* ---------- row selection ---------- */
+function setSel(j, src){
+  sel = (j == null || j < 0) ? -1 : Math.min(j, result.rows.length - 1);
+  updateSelection(src);
+}
+function scrollTableTo(j){
+  const tr = $('pat').children[j], wrap = $('patwrap');
+  if(!tr || $('panePat').hidden) return;
+  wrap.scrollTo({ top: Math.max(0, tr.offsetTop - wrap.clientHeight/2 + tr.offsetHeight/2) });
+}
+function scrollChartTo(j){
+  const svg = $('chartwrap').querySelector('svg'), wrap = $('chartwrap');
+  if(!svg || !chartInfo || $('paneChart').hidden) return;
+  const k = svg.clientWidth / (2 * chartInfo.maxR);
+  const y = (chartInfo.maxR - chartInfo.R[j]) * k + svg.offsetTop;
+  wrap.scrollTo({ top: Math.max(0, y - wrap.clientHeight/2), left: Math.max(0, (svg.clientWidth - wrap.clientWidth)/2) });
+}
+function updateSelection(src){
+  const P = result;
+  if(!P) return;
+  if(src !== 'num') $('rowNum').value = sel >= 0 ? sel + 1 : '';
+  if(sel >= 0) $('rowRange').value = sel + 1;
+  const info = $('rowInfo');
+  if(sel < 0){
+    info.textContent = msg('rowNone');
+  } else {
+    const row = P.rows[sel], z = P.rowZR[sel].z;
+    const d = sel > 0 && row.delta !== 0 ? ' (' + (row.delta > 0 ? '+' : '\u2212') + Math.abs(row.delta) + ')' : '';
+    info.innerHTML = msg('rowInfo', sel + 1, row.n, d, P.fromTop, f1(z), Math.round(100 * z / P.Hcm), row.text);
+  }
+  [...$('pat').children].forEach((tr, i) => tr.classList.toggle('sel', i === sel));
+  const hl = document.getElementById('hlRing');
+  if(hl){
+    if(sel < 0) hl.style.display = 'none';
+    else { hl.setAttribute('r', chartInfo.R[sel]); hl.style.display = ''; }
+  }
+  $('sil').innerHTML = silhouetteSVG(P, sel);
+  update3DSel();
+  if(sel >= 0){
+    if(src !== 'table') scrollTableTo(sel);
+    if(src !== 'chart') scrollChartTo(sel);
+  }
+}
+$('rowNum').addEventListener('input', () => {
+  const v = parseInt($('rowNum').value, 10);
+  if(result && v >= 1 && v <= result.rows.length) setSel(v - 1, 'num');
+});
+$('rowRange').addEventListener('input', () => setSel(parseInt($('rowRange').value, 10) - 1, 'range'));
+$('rowPrev').addEventListener('click', () => { if(result) setSel(sel < 0 ? result.rows.length - 1 : Math.max(0, sel - 1), 'btn'); });
+$('rowNext').addEventListener('click', () => { if(result) setSel(sel < 0 ? 0 : Math.min(result.rows.length - 1, sel + 1), 'btn'); });
+$('rowClear').addEventListener('click', () => setSel(-1, 'btn'));
+$('pat').addEventListener('click', e => {
+  const tr = e.target.closest('tr');
+  if(tr) setSel(+tr.dataset.i, 'table');
+});
+$('chartwrap').addEventListener('click', e => {
+  const svg = $('chartwrap').querySelector('svg');
+  if(!svg || !chartInfo) return;
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const rad = Math.hypot(q.x, q.y);
+  let best = -1, bd = Infinity;
+  chartInfo.R.forEach((r, j) => { const d = Math.abs(r - rad); if(d < bd){ bd = d; best = j; } });
+  if(best >= 0 && bd < 14) setSel(best, 'chart');
+});
+
+/* ---------- tabs ---------- */
+function initTabs(seg, onShow){
+  const tabs = [...seg.querySelectorAll('[role=tab]')];
+  const show = (tab, focus) => {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+      const p = document.getElementById(t.getAttribute('aria-controls'));
+      if(p) p.hidden = !on;
+    });
+    if(focus) tab.focus();
+    if(onShow) onShow(tab.id);
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => show(t));
+    t.addEventListener('keydown', e => {
+      let k = -1;
+      if(e.key === 'ArrowRight') k = (i + 1) % tabs.length;
+      else if(e.key === 'ArrowLeft') k = (i - 1 + tabs.length) % tabs.length;
+      if(k >= 0){ e.preventDefault(); show(tabs[k], true); }
+    });
+  });
+}
+initTabs($('segShape'), id => { if(id === 'tab3d'){ resize3D(); requestRender(); } });
+initTabs($('segPat'), id => {
+  if(sel < 0) return;
+  requestAnimationFrame(() => { if(id === 'tabPat') scrollTableTo(sel); else scrollChartTo(sel); });
+});
+
+/* ---------- loading ---------- */
+async function loadFile(file){
+  if(!file) return;
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  setInfo(msg('loading'));
+  try{
+    let m;
+    if(ext === 'obj') m = parseOBJ(await file.text(), file.name);
+    else if(ext === 'stl') m = parseSTL(await file.arrayBuffer(), file.name);
+    else throw new Error(msg('errNeedFile'));
+    document.querySelectorAll('[data-sample]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    setMesh(m, ext === 'stl' ? 'z' : 'y');
+  }catch(e){
+    setInfo(msg('loadFail', e.message), true);
+  }
+}
+function loadSample(kind){
+  document.querySelectorAll('[data-sample]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sample === kind)));
+  setMesh(sampleMesh(kind), 'y');
+}
+$('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+const drop = $('drop');
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const fl = e.dataTransfer && e.dataTransfer.files; if(fl && fl[0]) loadFile(fl[0]); });
+document.querySelectorAll('[data-sample]').forEach(b => b.addEventListener('click', () => loadSample(b.dataset.sample)));
+
+$('axis').addEventListener('change', () => {
+  readSettings();
+  rebuildView();
+});
+$('dir').addEventListener('change', () => { readSettings(); sel = -1; rebuildView(); });
+['height','sPer','rPer','closeTop','closeBot','cap','smooth','stagger'].forEach(id => {
+  $(id).addEventListener('input', () => {
+    if(id === 'sPer' || id === 'rPer') $('yarn').value = 'custom';
+    schedule();
+  });
+  $(id).addEventListener('change', schedule);
+});
+$('yarn').addEventListener('change', () => {
+  const v = $('yarn').value;
+  if(v !== 'custom'){
+    const p = v.split(',');
+    $('sPer').value = p[0]; $('rPer').value = p[1];
+    schedule();
+  }
+});
+$('yarnColor').addEventListener('input', () => { paintAll3D(); requestRender(); });
+$('ovl').addEventListener('change', () => { if(T && T.ov){ T.ov.visible = $('ovl').checked; requestRender(); } });
+$('glReset').addEventListener('click', resetView);
+
+/* ---------- zoom ---------- */
+$('zIn').addEventListener('click', () => { zoom = Math.min(6, zoom * 1.25); applyZoom(); });
+$('zOut').addEventListener('click', () => { zoom = Math.max(0.4, zoom / 1.25); applyZoom(); });
+$('zFit').addEventListener('click', () => { zoom = 1; applyZoom(); $('chartwrap').scrollTo(0, 0); });
+
+/* ---------- copy & save ---------- */
+function currentText(){ return patternPlainText(result, S, modelLabel()); }
+$('copyTxt').addEventListener('click', async () => {
+  const btn = $('copyTxt');
+  try{
+    await navigator.clipboard.writeText(currentText());
+    btn.textContent = msg('copied');
+  }catch(e){
+    const range = document.createRange();
+    range.selectNodeContents($('pat'));
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(range);
+    btn.textContent = msg('copyManual');
+  }
+  setTimeout(() => { btn.textContent = t('文章をコピー'); }, 2200);
+});
+function saveFile(filename, data){
+  if(!dl) return;
+  dl.save({ filename, data }).catch(() => {});
+}
+$('saveTxt').addEventListener('click', () => saveFile('amigurumi-pattern.txt', currentText()));
+function chartPx(c){ return Math.round(Math.min(4000, Math.max(1200, c.maxR * 4))); }
+$('saveSvg').addEventListener('click', () => {
+  const c = buildChart(result.rows, PRINT_PAL), px = chartPx(c);
+  saveFile('amigurumi-chart.svg', c.svg.replace('<svg ', '<svg width="'+px+'" height="'+px+'" '));
+});
+$('savePng').addEventListener('click', async () => {
+  try{
+    const c = buildChart(result.rows, PRINT_PAL), px = chartPx(c);
+    const svg = c.svg.replace('<svg ', '<svg width="'+px+'" height="'+px+'" ');
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const cv = document.createElement('canvas'); cv.width = px; cv.height = px;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, px, px); cx.drawImage(img, 0, 0, px, px);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if(blob) saveFile('amigurumi-chart.png', blob);
+  }catch(e){}
+});
+(async () => {
+  try{
+    if(window.claude && window.claude.use) dl = await window.claude.use('downloads');
+  }catch(e){ dl = null; }
+  if(dl){ ['saveTxt','saveSvg','savePng'].forEach(id => { $(id).hidden = false; }); }
+})();
+
+/* ---------- language & theme ---------- */
+const rootEl = document.documentElement;
+let hostTheme = rootEl.getAttribute('data-theme'), themePref = 'auto';
+function storeGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function storeSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+function applyTheme(){
+  if(themePref === 'auto'){ if(hostTheme) rootEl.setAttribute('data-theme', hostTheme); else rootEl.removeAttribute('data-theme'); }
+  else rootEl.setAttribute('data-theme', themePref);
+  document.querySelectorAll('[data-theme-pref]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themePref === themePref)));
+}
+new MutationObserver(() => {
+  const cur = rootEl.getAttribute('data-theme');
+  if(themePref === 'auto') hostTheme = cur;
+  else if(cur !== themePref){ hostTheme = cur; rootEl.setAttribute('data-theme', themePref); }
+}).observe(rootEl, { attributes:true, attributeFilter:['data-theme'] });
+function setLang(l){
+  LANG = l;
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
+  applyStatic();
+  if(result){ recompute(false); refreshInfo(); }
+  const gm = $('glmsg');
+  if(!gm.hidden && gm.dataset.k) gm.textContent = msg(gm.dataset.k);
+}
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { storeSet('amigurumi.lang', b.dataset.lang); setLang(b.dataset.lang); }));
+document.querySelectorAll('[data-theme-pref]').forEach(b => b.addEventListener('click', () => { themePref = b.dataset.themePref; storeSet('amigurumi.theme', themePref); applyTheme(); }));
+
+/* ---------- start with a sample so the page is complete at rest ---------- */
+{
+  const sl = storeGet('amigurumi.lang'), st = storeGet('amigurumi.theme');
+  LANG = sl === 'en' || sl === 'ja' ? sl : (String(navigator.language || '').toLowerCase().startsWith('ja') ? 'ja' : 'en');
+  if(st === 'light' || st === 'dark') themePref = st;
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === LANG)));
+  applyStatic();
+  applyTheme();
+}
+initThree();
+loadSample('egg');
+</script>
+
+</body></html>
